@@ -3,6 +3,7 @@
 
 #include "mmlang.h"
 
+#include <assert.h>
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -116,7 +117,7 @@ read_next_mml_token (mmlexer *lexer)
     size_t u8char_len;
     mml_token tok;
 
-    if (lexer == NULL) return (mml_token){ MML_TOKEN_UNKNOWN, { 0 } };
+    assert (lexer != NULL);
 
     for (;;)
     {
@@ -129,7 +130,16 @@ read_next_mml_token (mmlexer *lexer)
 
     size_t offset = lexer->offset;
 
-    if (offset == lexer->size) return (mml_token){ MML_TOKEN_EOF, { 0 } };
+    if (offset == lexer->size)
+    {
+        return (mml_token){ MML_TOKEN_EOF,
+                            {
+                                NULL,
+                                0,
+                                lexer->line,
+                                lexer->column,
+                            } };
+    }
 
     u8char_len = utf8_char_len (lexer->data[offset]);
     if (offset + u8char_len > lexer->size) u8char_len = lexer->size - offset;
@@ -224,7 +234,13 @@ read_next_mml_token (mmlexer *lexer)
 mml_token *
 mml_tokenize (const char *source, size_t length)
 {
-    if (!source) return NULL;
+    mml_error_clear ();
+
+    if (!source)
+    {
+        mml_error_set (0, 0, "No source provided");
+        return NULL;
+    }
     if (length == 0) length = strlen (source);
 
     mml_token t;

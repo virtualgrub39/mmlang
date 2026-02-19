@@ -181,6 +181,11 @@ main (int argc, char *argv[])
         mml_node_print (song);
         mml_node_free (song);
     }
+    else
+    {
+        mml_error e = mml_error_get ();
+        fprintf (stderr, "mml: %s:%zu:%zu: %s\n", progname, e.line, e.column, e.what);
+    }
 
     free (tokens);
     free (source);

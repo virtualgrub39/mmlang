@@ -187,6 +187,20 @@ struct mml_node
     size_t line, column;
 };
 
+#define MML_MAX_ERROR_LEN 256
+
+typedef struct
+{
+    char what[MML_MAX_ERROR_LEN];
+    size_t line, column;
+} mml_error;
+
+extern mml_error mml_errno;
+
+void mml_error_set (size_t line, size_t column, const char *fmt, ...);
+void mml_error_clear (void);
+mml_error mml_error_get (void);
+
 mml_token *mml_tokenize (const char *source, size_t length);
 mml_node *mml_parse (const mml_token *tokens);
 void mml_node_free (mml_node *node);

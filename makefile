@@ -3,16 +3,26 @@
 
 CFLAGS += -Wall -Wextra -Wno-unused-variable
 CFLAGS += -std=c23
-# CFLAGS += -O2
+CFLAGS += -O2
 CFLAGS += -ggdb
 
-all: mmlab
+MODULES = mmlexer.o mmparser.o mmerror.o
 
-mmlexer.o: source/mmlexer.c source/mmlang.h
-	$(CC) -c -o $@ $(CFLAGS) $<
+all: mmlab libmm.so libmm.a
 
-mmloom.o: source/mmloom.c source/mmlang.h
-	$(CC) -c -o $@ $(CFLAGS) $<
+%.o: source/%.c source/mmlang.h
+	$(CC) -o $@ -c -fpic $(CFLAGS) $<
 
-mmlab: mmlexer.o mmloom.o source/mmlab.c
+mmlab: $(MODULES) source/mmlab.c
 	$(CC) -o $@ $(CFLAGS) $^
+
+libmm.so: $(MODULES)
+	$(CC) -o $@ -shared $^ 
+
+libmm.a: $(MODULES)
+	$(AR) rcs $@ $^
+
+clean:
+	$(RM) *.o mmlab
+
+.PHONY: all clean

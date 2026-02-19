@@ -4,7 +4,6 @@
 #include "mmlang.h"
 
 #include <assert.h>
-#include <stdio.h>
 #include <string.h>
 
 typedef struct
@@ -107,9 +106,9 @@ expect (mml_parser_context *ctx, mml_token_kind kind)
     const mml_token *t = ctx->tokens + ctx->index;
     if (t->kind != kind)
     {
-        fprintf (stderr, "mml: error: invalid token kind in position %zu:%zu: expected %s, got %s \"%.*s\"\n",
-                 t->view.line, t->view.column, mml_token_kind_strings[kind], mml_token_kind_strings[t->kind],
-                 (int)t->view.length, t->view.data);
+        mml_error_set (t->view.line, t->view.column, "Unexpected token type: expected %s, got %s (\"%.*s\")",
+                       mml_token_kind_strings[kind], mml_token_kind_strings[t->kind], (int)t->view.length,
+                       t->view.data);
         return NULL;
     }
 
@@ -192,7 +191,13 @@ void mml_node_location_from_token (mml_node *node, mml_token token);
 mml_node *
 mml_parse (const mml_token *tokens)
 {
-    if (tokens == NULL) return NULL;
+    mml_error_clear ();
+
+    if (tokens == NULL)
+    {
+        mml_error_set (0, 0, "Invalid argument");
+        return NULL;
+    }
 
     mml_parser_context ctx = {
         .tokens = tokens,
@@ -281,8 +286,7 @@ mml_parse_note (mml_parser_context *ctx)
 
     if (dots > UINT8_MAX)
     {
-        fprintf (stderr, "mml: error: invalid note in position %zu:%zu: too many dots (max 255)\n", pitchtok.view.line,
-                 pitchtok.view.column);
+        mml_error_set (pitchtok.view.line, pitchtok.view.column, "Too many dots (max. 255)");
         return NULL;
     }
 
@@ -405,8 +409,7 @@ mml_parse_expansion (mml_parser_context *ctx)
 
     if (identifier.length == 0)
     {
-        fprintf (stderr, "mml: error: invalid expansion in position %zu:%zu: empty macro name is not allowed\n",
-                 identok.view.line, identok.view.column);
+        mml_error_set (identok.view.line, identok.view.column, "Empty macro name not allowed");
         return NULL;
     }
 
@@ -469,8 +472,7 @@ mml_parse_chord (mml_parser_context *ctx)
 
     if (dots > UINT8_MAX)
     {
-        fprintf (stderr, "mml: error: invalid note in position %zu:%zu: too many dots (max 255)\n", chordtok.view.line,
-                 chordtok.view.column);
+        mml_error_set (chordtok.view.line, chordtok.view.column, "Too many dots (max. 255)");
         mml_node_free (chord);
 
         return NULL;
@@ -492,19 +494,22 @@ mml_parse_chord (mml_parser_context *ctx)
 static mml_node *
 mml_parse_action (mml_parser_context *ctx)
 {
-    mml_node *node = NULL;
+    mml_token_kind kind = peek (ctx);
 
-    if ((node = mml_parse_note (ctx)) != NULL) return node;
-    if ((node = mml_parse_command (ctx)) != NULL) return node;
-    if ((node = mml_parse_loop (ctx)) != NULL) return node;
-    if ((node = mml_parse_expansion (ctx)) != NULL) return node;
-    if ((node = mml_parse_chord (ctx)) != NULL) return node;
-
-    mml_token t = advance (ctx);
-
-    fprintf (stderr, "mml: error: unexpected token in position %zu:%zu: %s \"%.*s\"\n", t.view.line, t.view.column,
-             mml_token_kind_strings[t.kind], (int)t.view.length, t.view.data);
-    return NULL;
+    switch (kind)
+    {
+    case MML_TOKEN_NOTE: return mml_parse_note (ctx);
+    case MML_TOKEN_COMMAND: return mml_parse_command (ctx);
+    case MML_TOKEN_LBRACKET: return mml_parse_loop (ctx);
+    case MML_TOKEN_EXPANSION: return mml_parse_expansion (ctx);
+    case MML_TOKEN_LPAREN: return mml_parse_chord (ctx);
+    default: {
+        mml_token t = advance (ctx);
+        mml_error_set (t.view.line, t.view.column, "Unexpected token type: expected ACTION, got %s (\"%.*s\")",
+                       mml_token_kind_strings[t.kind], (int)t.view.length, t.view.data);
+        return NULL;
+    }
+    }
 }
 
 static mml_node *
@@ -520,8 +525,7 @@ mml_parse_definition (mml_parser_context *ctx)
 
     if (identifier.length == 0)
     {
-        fprintf (stderr, "mml: error: invalid definition in position %zu:%zu: empty macro name is not allowed\n",
-                 identok->view.line, identok->view.column);
+        mml_error_set (identok->view.line, identok->view.column, "Empty macro name not allowed");
         return NULL;
     }
 
@@ -664,8 +668,7 @@ mml_number_from_token (mml_token token, mml_number_t *out_num)
 
     if (length > sizeof (buffer) - 1)
     {
-        fprintf (stderr, "mml: error: invalid number in position %zu:%zu: number string is too long\n", token.view.line,
-                 token.view.column);
+        mml_error_set (token.view.line, token.view.column, "Number string too long");
         return false;
     }
 
