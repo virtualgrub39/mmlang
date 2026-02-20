@@ -34,6 +34,18 @@ set_target_properties(mml_shared PROPERTIES OUTPUT_NAME "mml")
 add_library(mml_static STATIC $<TARGET_OBJECTS:mmlobj>)
 set_target_properties(mml_static PROPERTIES OUTPUT_NAME "mml")
 
+target_include_directories(mml_shared
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/source>
+    $<INSTALL_INTERFACE:include>
+)
+
+target_include_directories(mml_static
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/source>
+    $<INSTALL_INTERFACE:include>
+)
+
 add_library(mml::mml ALIAS mml_shared)
 add_library(mml::mml_static ALIAS mml_static)
 
